@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090c">
+  <title>Freiburg After Dark – Offizieller Gameplay-Trailer</title>
+  <meta name="description" content="Ein Bier war der Plan. Dann fehlt einer. Sieh dir den Gameplay-Trailer zu Freiburg After Dark an und spiel direkt im Browser.">
+  <meta property="og:title" content="Freiburg After Dark – Gameplay-Trailer">
+  <meta property="og:image" content="https://andreasboehlerstudio.github.io/freiburg-after-dark/trailer/poster.jpg">
+  <meta property="og:image:alt" content="Das Logo von Freiburg After Dark vor der nächtlichen Altstadt">
+  <meta property="og:url" content="https://andreasboehlerstudio.github.io/freiburg-after-dark/trailer/">
+  <style>
+    @font-face { font-family: Anton; src: url(../assets/fonts/Anton-Regular.ttf) format("truetype"); font-display: swap }
+    * { box-sizing: border-box }
+    body { margin: 0; background: #09090c; color: #fff7e9; font: 1rem/1.5 system-ui,sans-serif }
+    main { min-height: 100svh; display: grid; align-content: center; gap: clamp(14px,2.5vh,28px); margin: auto; padding: 24px 0; width: min(92vw,1360px,max(780px,139vh)) }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: 16px }
+    h1, .play { font: 400 clamp(22px,3vw,40px)/1.16 Anton,Impact,sans-serif; text-transform: uppercase; margin: 0 }
+    h1 span { color: #ff2239 }
+    .label { text-transform: uppercase; font-weight: 700; font-size: clamp(10px,1vw,14px); letter-spacing: .16em }
+    video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; object-fit: contain }
+    footer { flex-wrap: wrap-reverse }
+    small { font-size: .81rem; color: #bbb6b7 }
+    a { color: inherit; text-underline-offset: .21em }
+    .play { font-size: clamp(18px,2vw,25px); text-decoration: none; padding: .48em 1em; background: #ff2239; color: #08080b }
+    .play:hover, .play:focus-visible { background: #fff7e9 }
+    :focus-visible { outline: 3px solid #fff7e9; outline-offset: 5px }
+    @media(max-width:560px){ .label { text-align:right; max-width: 100px } .play { text-align:center; width:100% } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Freiburg <span>After Dark</span></h1>
+      <div class="label">Gameplay-Trailer</div>
+    </header>
+    <video controls playsinline preload="none" poster="poster.jpg" width="1920" height="1080" aria-label="Freiburg After Dark – Gameplay-Trailer" style="height:auto">
+      <source src="Freiburg-After-Dark_DE_Nachtfassung-v2.mp4" type="video/mp4">
+      <track kind="captions" src="de.vtt" srclang="de" label="Deutsch">
+      <a href="Freiburg-After-Dark_DE_Nachtfassung-v2.mp4">Trailer als MP4 öffnen</a>
+    </video>
+    <footer>
+      <small>Musik „Waka Floka Type“ von Arulo · <a href="https://mixkit.co/free-stock-music/trap/">Mixkit</a></small>
+      <a class="play" href="../">Im Browser spielen &nbsp; →</a>
+    </footer>
+  </main>
+</body>
+</html>

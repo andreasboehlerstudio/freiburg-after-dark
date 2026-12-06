@@ -1,5 +1,7 @@
 # Freiburg After Dark
 
+[Trailer ansehen](https://andreasboehlerstudio.github.io/freiburg-after-dark/trailer/) · [Im Browser spielen](https://andreasboehlerstudio.github.io/freiburg-after-dark/)
+
 Version 1.11.0 — ein gezeichnetes 2D-Beat-’em-up durch das nächtliche Freiburg: solo mit KI-Sidekick oder lokal mit zwei bis vier Menschen.
 
 Im Browser öffnen und „Spiel starten“ wählen. Solo: Hauptfigur und Sidekick auswählen. Couch-Koop: „Tastatur links“ und „Tastatur rechts“ auswählen, um zu zweit ohne Controller zu spielen. Weitere Spieler können per Gamepad mit A beitreten; insgesamt bis zu vier. Danach erklärt ein Steuerungsbildschirm die wichtigsten Aktionen und führt zur Levelroute. Auf dem Startbildschirm läuft Musik als Loop; falls der Browser zunächst stumm bleibt, „Musik aktivieren“ anklicken. Beim Spielstart wird zur Levelmusik überblendet. In den Einstellungen lassen sich Musik, Effekte und Kampflaute getrennt regeln.
