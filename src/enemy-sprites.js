@@ -83,7 +83,7 @@ export function drawEnemySprite(renderer, entity) {
   c.save(); c.translate(progress * 3, 0);
   if (pose.local) { const stagger = localEnemyStagger(entity, motion, renderer.motionPreference?.matches); c.translate(stagger.x, 0); c.rotate(stagger.angle); }
   if (!passive && entity.state === 'telegraph') { c.rotate(-.045); c.translate(-5, 0); }
-  if (entity.state === 'hurt') { if (!passive) c.rotate(-.085); c.filter = 'brightness(1.4)'; }
+  if (entity.state === 'hurt') { if (!passive && !entity.recoil) c.rotate(-.085); c.filter = 'brightness(1.4)'; }
   if (!passive && entity.state === 'attack' && entity.attackKind === 'slam') c.scale(1, .91);
   if (entity.invuln > 0 && Math.floor(renderer.time * 20) % 2) c.globalAlpha *= .7;
   c.save(); clipSpriteFrame(c, frame, s, dx, dy, scale);

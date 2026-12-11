@@ -5,7 +5,7 @@ import { sceneLights } from './scene-lighting.js';
 
 const SHORT = {kajo:'KAJO',stuehlinger:'STÜHLINGER',park:'KIRCHPLATZ',dreisam:'DREISAM',haslach:'HASLACH',wiehre:'WIEHRE',bermuda:'BERMUDA'};
 const TITLES = {kajo:'KAISER-JOSEPH-STRASSE',stuehlinger:'STÜHLINGER',park:'STÜHLINGER KIRCHPLATZ',dreisam:'DREISAM BEI NACHT',haslach:'HASLACH / WEINGARTEN',wiehre:'WIEHRE · ALTER WIEHREBAHNHOF',bermuda:'BERMUDA-DREIECK'};
-const GOALS = {kajo:'Besiege Dr. Rendite.',stuehlinger:'Besiege den Paten vom Hinterhof.',park:'Besiege den Beton-Baron.',dreisam:'Besiege den Brückenwächter.',haslach:'Besiege den Pförtner.',wiehre:'Besiege den Nachtkassierer.',bermuda:'Besiege die Mähne.'};
+const GOALS = {kajo:'Finde die Mosaike. Stoppe Dr. Rendite.',stuehlinger:'Verfolge den Kurier. Stoppe den Paten vom Hinterhof.',park:'Finde den roten Schal. Stoppe den Beton-Baron.',dreisam:'Folge dem Kurier. Besiege den Brückenwächter.',haslach:'Prüfe die Höfe. Besiege den Pförtner.',wiehre:'Störe die Übergabe. Stoppe den Nachtkassierer.',bermuda:'Hol die Clubstempel. Besiege die Mähne.'};
 export const chapterLabel=level=>SHORT[level?.id]||level?.name||'';
 const escape = value => String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 

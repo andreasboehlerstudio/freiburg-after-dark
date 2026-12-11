@@ -33,6 +33,7 @@ export function levelPlan(levelIndex, heroIds) {
     if (kickTypes.has(type)) images.add('motion-' + group);
   };
   for (const type of level.enemyRoster) addEnemy(type);
+  if (level.id === 'stuehlinger') addEnemy('runner');
   // Street residents can occur independently of the combat roster.
   addEnemy('protester');
   addEnemy(level.bossType, true);

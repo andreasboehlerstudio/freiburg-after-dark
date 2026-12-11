@@ -1,12 +1,21 @@
 import { resolveCombatPose, clipSpriteFrame } from './combat-animation.js';
+import { drawSpecial, drawSpecialRelease, drawHornOverlay, drawWindHeal } from './special-animation.js';
 import { loadWorldArt, WORLD_ART } from './world-art.js';
 import { LEVELS } from './data.js';
 import { keyBouncerSheet, drawBouncer } from './bouncer-animation.js';
 import { drawWorldProp, drawPropShadow, drawHeldProp } from './world-props.js';
+import { drawRecoil, drawContactBurst, drawFall } from './contact-effects.js';
 import { drawEditorialHud, drawEditorialNumber } from './editorial-hud.js';
 import { FighterLighting } from './fighter-lighting.js';
 import { SceneLighting, sampleSceneLighting } from './scene-lighting.js';
 import { WorldAmbience } from './world-ambience.js';
+import { drawNorth } from './district-north.js';
+import { drawSouth } from './district-south.js';
+import { drawDistrictMission } from './district-route.js';
+import { drawDistrictBoss } from './district-boss.js';
+import { drawDreisamWorld } from './dreisam-world.js';
+import { drawDreisamBoss } from './dreisam-boss.js';
+import { drawRiverPath, drawRiverCourier } from './dreisam-route.js';
 import { drawWorldScene } from './world-scene.js';
 import { drawEnemySprite, isPassiveFighter, hasAuthoredEnemyDown } from './enemy-sprites.js';
 import { ENEMY_MOTION_ASSETS, ENEMY_COUNTER_ASSETS } from './enemy-motion.js';
@@ -67,8 +76,10 @@ export class Renderer {
     this.fighterLighting?.clear();
   }
   reloadAssets(){this.assets={};this.loadedMetadata?.clear();return this.load();}
-  render(game,dt=0){this.game=game||{};if(!this.game.mode||this.game.mode==="playing"||this.game.mode==="menu")this.time+=dt||1/60;this.c=this.ctx;const c=this.c;c.setTransform(this.canvas.width/W,0,0,this.canvas.height/H,0,0);c.clearRect(0,0,W,H);const level=this.levelIndex();const camera=this.game.camera?.x??this.game.camera??0;this.camera=Number(camera)||0;this.drawBackground(level);c.save();const shake=this.game.shake||this.game.screenShake||0;if(shake)c.translate(Math.sin(this.time*95)*Math.min(shake*28,5),Math.cos(this.time*111)*Math.min(shake*20,3));this.drawArena();this.drawWorldObjects();for(const fx of this.game.effects||[])this.effect(fx);c.restore();this.atmosphere(level);this.hud();}
+  render(game,dt=0){this.game=game||{};if(!this.game.mode||this.game.mode==="playing"||this.game.mode==="menu")this.time+=dt||1/60;this.c=this.ctx;const c=this.c;c.setTransform(this.canvas.width/W,0,0,this.canvas.height/H,0,0);c.clearRect(0,0,W,H);const level=this.levelIndex();const camera=this.game.camera?.x??this.game.camera??0;this.camera=Number(camera)||0;this.drawBackground(level);c.save();const shake=this.game.shake||this.game.screenShake||0;if(shake&&!this.motionReduced())c.translate(Math.sin(this.time*95)*Math.min(shake*28,5),Math.cos(this.time*111)*Math.min(shake*20,3));this.drawArena();this.drawWorldObjects();for(const fx of this.game.effects||[])this.effect(fx);c.restore();this.atmosphere(level);this.hud();}
   drawWorldObjects(){
+    if(this.game.dreisam){drawRiverPath(this);drawDreisamBoss(this);drawRiverCourier(this);}
+    if(this.game.district){drawDistrictMission(this);drawDistrictBoss(this);}
     drawNightlifeCameos(this);
     const entities=this.entities(),props=(this.game.props||[]).filter(prop=>['ground','thrown'].includes(prop.state)),cars=(this.game.obstacles||[]).filter(value=>value.kind==='car');
     for(const car of cars)drawCarShadow(this,car);
@@ -78,6 +89,17 @@ export class Renderer {
     const objects=[...cars.map(value=>({kind:'car',value})),...props.map(value=>({kind:'prop',value})),...(this.game.pickups||[]).map(value=>({kind:'pickup',value})),...entities.map(value=>({kind:'entity',value}))];
     objects.sort((a,b)=>(a.value.y||0)-(b.value.y||0));
     for(const {kind,value} of objects){if(kind==='car')drawStreetCar(this,value);else if(kind==='prop')drawWorldProp(this,value);else if(kind==='pickup')this.drawPickup(value);else this.drawEntity(value);}
+    // Keep the spectral charge legible behind the hit numbers, even in a crowd.
+    for(const e of entities)if(e.heroId==='nico' && e.attackKind==='special')drawHornOverlay(this,e);
+  }
+  windHeal(fx){
+    const target=this.heroes().find(h=>h.uid===fx.windTarget);
+    if(!target || target.hp<=0)return;
+    drawWindHeal(this,fx,target);
+    const c=this.c;
+    c.save();c.globalAlpha*=Math.min(1,fx.life*2);
+    drawEditorialNumber(this,fx,target.x-this.camera,target.y-(target.z||0)-222,fx.life/fx.maxLife);
+    c.restore();
   }
   levelIndex(){const l=this.game?.level;return this.game?.levelIndex??this.game?.state?.levelIndex??(typeof l==='number'?l:(l?.index??Math.max(0,LEVELS.findIndex(level=>level.id===l?.id))));}
   entities(){const g=this.game;const arr=g.entities||[...this.heroes(),...(g.enemies||[]),...(g.residents||[]).filter(e=>e.hp>0||e.deadTime>0)];return arr.filter(Boolean);}
@@ -88,16 +110,45 @@ export class Renderer {
   label(text,x,y,size=16,color='#fff',align='left',weight=800){const c=this.c;c.font=`${size}px "Freiburg Display",Impact,"Arial Narrow",sans-serif`;c.textAlign=align;c.textBaseline='middle';c.fillStyle=color;c.fillText(String(text).toUpperCase(),x,y);}
   panel(x,y,w,h,color='rgba(13,18,29,.87)'){this.path([[x+5,y],[x+w,y],[x+w-5,y+h],[x,y+h]],color,'rgba(237,223,205,.25)',1);}
   motionReduced(){return this.reducedMotion===true||this.motionPreference?.matches===true;}
-  drawBackground(level){const view=drawWorldScene(this,level),camera=view?.camera??this.camera??0,options={time:this.time,reducedMotion:this.motionReduced()};if(view){(this.worldAmbience ||= new WorldAmbience()).draw(this.c,level,camera,options);if(this.sceneLightingEnabled!==false)(this.sceneLighting ||= new SceneLighting()).draw(this.c,level,camera,options);}return view;}
+  drawBackground(level){const view=drawWorldScene(this,level),camera=view?.camera??this.camera??0,options={time:this.time,reducedMotion:this.motionReduced()};if(view){
+    if(this.game.level?.id==='dreisam')drawDreisamWorld(this);
+    else if(this.game.district){drawNorth(this);if(drawSouth(this))return view;}
+    (this.worldAmbience ||= new WorldAmbience()).draw(this.c,level,camera,options);if(this.sceneLightingEnabled!==false)(this.sceneLighting ||= new SceneLighting()).draw(this.c,level,camera,options);}return view;}
   lightsFor(e){return this.sceneLightingEnabled===false?[]:sampleSceneLighting(this.levelIndex(),e);}
-  drawArena(){const a=this.game.arena;if(!a)return;const c=this.c;if(!a.cleared){for(const worldX of [a.left,a.right]){const x=worldX-this.camera;if(x<10||x>W-10)continue;c.save();c.globalAlpha=.45+.15*Math.sin(this.time*4);for(let y=465;y<655;y+=28)this.path([[x-10,y],[x,y+8],[x-10,y+16],[x-4,y+16],[x+6,y+8],[x-4,y]],'#efad69',null);c.restore();}}else{const x=clamp(a.right-this.camera-65,1080,1180);this.label('WEITER',x,370,14,'#f7d58b','center');this.path([[x-15,393],[x+8,393],[x+8,384],[x+27,400],[x+8,416],[x+8,407],[x-15,407]],'#f7d58b',INK,3);}}
-  shadow(e){if(e.state==='dead')return;const x=e.x-this.camera,y=e.y;const z=e.z||0;(this.fighterLighting ||= new FighterLighting()).drawContact(this.c,e,x,{wet:true,lights:this.lightsFor(e)});if(e.state==='telegraph'){const p=1-clamp((e.attackTime||0)/Math.max(.1,e.attackDuration||.65),0,1);const slam=e.attackKind==='slam',charge=e.attackKind==='charge';this.ellipse(x+(slam?0:(e.facing||1)*55),y,slam?155:65+20*p,slam?58:20,'rgba(255,63,66,.15)','#ff785c',3);if(charge){const d=e.facing||1;this.path([[x+d*45,y-19],[x+d*200,y-19],[x+d*200,y-34],[x+d*248,y],[x+d*200,y+34],[x+d*200,y+19],[x+d*45,y+19]],'rgba(239,85,71,.30)','#ff9b75',2);}this.label(slam?'BODENWELLE':charge?'ANSTURM':'!',x,y-(e.isBoss?270:(e.spriteHeight||211)+26),e.isBoss?14:29,'#fff0ba','center');}}
+  drawArena(){const a=this.game.arena;if(!a)return;const c=this.c;if(!a.cleared){for(const worldX of [a.left,a.right]){const x=worldX-this.camera;if(x<10||x>W-10)continue;c.save();c.globalAlpha=.45+.15*Math.sin(this.time*4);for(let y=465;y<655;y+=28)this.path([[x-10,y],[x,y+8],[x-10,y+16],[x-4,y+16],[x+6,y+8],[x-4,y]],'#efad69',null);c.restore();}}else{const x=clamp((a.checkpoint??a.right)-this.camera-65,1080,1180);this.label('WEITER',x,370,14,'#f7d58b','center');this.path([[x-15,393],[x+8,393],[x+8,384],[x+27,400],[x+8,416],[x+8,407],[x-15,407]],'#f7d58b',INK,3);}}
+  shadow(e){if(e.state==='dead')return;const x=e.x-this.camera,y=e.y;const z=e.z||0;(this.fighterLighting ||= new FighterLighting()).drawContact(this.c,e,x,{wet:true,lights:this.lightsFor(e)});if(e.state==='telegraph'&&!e.riverMove&&!e.districtMove){const p=1-clamp((e.attackTime||0)/Math.max(.1,e.attackDuration||.65),0,1);const slam=e.attackKind==='slam',charge=e.attackKind==='charge';this.ellipse(x+(slam?0:(e.facing||1)*55),y,slam?155:65+20*p,slam?58:20,'rgba(255,63,66,.15)','#ff785c',3);if(charge){const d=e.facing||1;this.path([[x+d*45,y-19],[x+d*200,y-19],[x+d*200,y-34],[x+d*248,y],[x+d*200,y+34],[x+d*200,y+19],[x+d*45,y+19]],'rgba(239,85,71,.30)','#ff9b75',2);}this.label(slam?'BODENWELLE':charge?'ANSTURM':'!',x,y-(e.isBoss?270:(e.spriteHeight||211)+26),e.isBoss?14:29,'#fff0ba','center');}}
   isHero(e){return e.type==='hero'||e.isHero||this.heroes().includes(e)||['nico','stefan','torsten','andreas'].includes(e.heroId||e.id);}
   heroId(e){return e.heroId||e.characterId||e.hero||e.id;}
-  drawEntity(e){const x=e.x-this.camera;if(x<-180||x>W+180)return;const c=this.c;c.save();c.translate(x,e.y-(e.z||0));const facing=e.state==='attack'?(e.attackFacing??e.facing??1):(e.facing||1);c.scale(facing,1);if(e.state==='down'||e.state==='dead'){if(!isPassiveFighter(e)&&!hasAuthoredEnemyDown(e)){c.translate(0,-11);c.rotate(-Math.PI/2);c.scale(.9,.9);}c.globalAlpha=e.state==='dead'?.35:1;}const hero=this.isHero(e);const id=this.heroId(e);c.save();if(hero&&this.assets[id])this.drawHero(e,id);else if(hero||!this.drawEnemySprite(e))this.drawFighter(e,hero);c.restore();if(hero)drawHeldProp(this,e);c.restore();if(hero&&e.state==='down'){this.label('AM BODEN',x,e.y-65,11,'#d5cfd0','center');}if(!hero&&e.hp>0&&!e.isBoss&&!isPassiveFighter(e)){const w=56;this.bar(x-w/2,e.y-(e.z||0)-(e.spriteHeight||211)-14,w,3,e.hp/(e.maxHp||e.hp),'#d93643');}}
+  drawEntity(e){
+    const x=e.x-this.camera;
+    if(x < -180 || x > W+180)return;
+    const c=this.c;
+    const hero=this.isHero(e);
+    const id=this.heroId(e);
+    const facing=e.state==='attack' ? (e.attackFacing??e.facing??1) : (e.facing||1);
+    c.save();
+    c.translate(x,e.y-(e.z||0));
+    c.scale(facing,1);
+    drawRecoil(this,e,facing);
+    if(e.state==='down'||e.state==='dead'){
+      if(!isPassiveFighter(e)&&!hasAuthoredEnemyDown(e))drawFall(this,e,facing);
+      if(e.state==='dead')c.globalAlpha*=Number.isFinite(e.deadTime) ? clamp(e.deadTime/.34,0,1) : .35;
+    }
+    c.save();
+    if(hero&&this.assets[id])this.drawHero(e,id);
+    else if(hero||!this.drawEnemySprite(e))this.drawFighter(e,hero);
+    c.restore();
+    if(hero)drawHeldProp(this,e);
+    c.restore();
+    if(hero&&e.state==='down')this.label('AM BODEN',x,e.y-65,11,'#d5cfd0','center');
+    if(!hero&&e.hp>0&&!e.isBoss&&!isPassiveFighter(e)){
+      const w=56;
+      this.bar(x-w/2,e.y-(e.z||0)-(e.spriteHeight||211)-14,w,3,e.hp/(e.maxHp||e.hp),'#d93643');
+    }
+  }
   drawHeroGrip(e,pose){
     const id=this.heroId(e);if(!this.assets[id]||!Number.isFinite(pose.gripX)||!Number.isFinite(pose.gripY))return;
-    const c=this.c;c.save();c.beginPath();c.ellipse(pose.gripX,pose.gripY,6,5,0,0,Math.PI*2);c.clip();this.drawHero(e,id);c.restore();
+    const c=this.c;c.save();c.beginPath();c.ellipse(pose.gripX,pose.gripY,6,5,0,0,Math.PI*2);c.clip();this.drawHero(e,id,true);c.restore();
   }
   walkFrame(e,id){const meta=this.walkMetadata[id];const count=meta?.frames?.length||8;const cycle=meta?.cycleDistance||180;return Math.floor((((e.walkDistance||0)%cycle)+cycle)%cycle/cycle*count)%count;}
   drawLitSprite(e,...args){(this.fighterLighting ||= new FighterLighting()).draw(this.c,...args,{facing:e.state==='attack'?(e.attackFacing??e.facing??1):(e.facing||1),lights:this.lightsFor(e)});}
@@ -120,7 +171,8 @@ export class Renderer {
     this.drawLitSprite(e,img,source.x,source.y,source.w,source.h,dx,dy,source.w*scale,source.h*scale);c.restore();
     return true;
   }
-  drawHero(e,id){
+  drawHero(e,id,poseOnly=false){
+    if(e.attackKind==='special' && drawSpecial(this,e,id,poseOnly))return;
     if(resolveCombatPose(this,e,id))return;
     const c=this.c,img=this.assets[id];if(!img)return;
     if(e.state==='walk'&&e.walking&&!(e.z>0)&&this.drawWalk(e,id))return;
@@ -144,7 +196,7 @@ export class Renderer {
     if(![source.x,source.y,source.w,source.h,dx,dy,dw,dh,scale].every(Number.isFinite)||source.w<=0||source.h<=0||scale<=0||source.x<0||source.y<0||source.x+source.w>img.width||source.y+source.h>img.height)return;
     const attack=e.state==='attack'?Math.sin(clamp((e.attackTime||0)/(e.attackDuration||.4),0,1)*Math.PI):0;
     c.translate(attack*7,0);c.transform(1,0,-attack*.035,1,0,0);
-    if(e.state==='hurt')c.rotate(-.08);if(e.state==='dodge'){c.rotate(.20);c.scale(1,.87);}
+    if(e.state==='hurt'&&!e.recoil)c.rotate(-.08);if(e.state==='dodge'){c.rotate(.20);c.scale(1,.87);}
     if((e.invuln||0)>0)c.globalAlpha=Math.floor(this.time*18)%2?.63:1;
     c.save();clipSpriteFrame(c,pose,source,dx,dy,scale);
     this.drawLitSprite(e,img,source.x,source.y,source.w,source.h,dx,dy,dw,dh);c.restore();
@@ -166,7 +218,7 @@ export class Renderer {
   }
   attackArc(e,p){const c=this.c;c.save();c.globalAlpha=p*.65;c.beginPath();c.ellipse(37,-105,61,47,-.25,-1.15,.72);c.strokeStyle=e.isBoss?'#ff725d':'#ffe4b3';c.lineWidth=8;c.stroke();c.beginPath();c.ellipse(43,-105,64,51,-.25,-1.0,.8);c.strokeStyle='#fff9e8';c.lineWidth=2;c.stroke();c.restore();}
   drawPickup(p){const c=this.c,x=p.x-this.camera,y=p.y;this.ellipse(x,y,19,6,'rgba(0,0,0,.3)');c.save();c.translate(x,y-19+Math.sin(this.time*4+p.x)*4);this.ellipse(0,0,22,22,'rgba(244,197,94,.13)');if(/health|food|heal/.test(p.kind||p.type)){this.path([[-14,-5],[8,-10],[18,1],[12,9],[-14,6]],'#dcb172');this.line([[-8,-2],[12,2]],'#67493c',3);this.label('+',0,-23,18,'#b7e1a3','center');}else{this.path([[-7,-15],[10,-15],[7,15],[-10,15]],'#e8b85c');this.label('E',0,0,14,INK,'center');}c.restore();}
-  effect(fx){const c=this.c,x=(fx.x||0)-this.camera,y=(fx.y||0)-(fx.z||0)-(['hit','number','heal'].includes(fx.kind||fx.type)?35:0);let t=clamp((fx.life??.3)/(fx.maxLife||fx.duration||.5),0,1);c.save();c.globalAlpha=Math.min(1,t*2);const kind=fx.kind||fx.type;if(/text|damage|combo|score|revive/.test(kind)||fx.text){drawEditorialNumber(this,fx,x,y,t);}else if(/special|shock|burst/.test(kind)){this.ellipse(x,y,Math.max(5,(1-t)*155),Math.max(5,(1-t)*45),'rgba(0,0,0,0)',fx.color||'#f3d691',7*t);for(let i=0;i<10;i++){let a=i*.628;this.line([[x+Math.cos(a)*30,y-75+Math.sin(a)*20],[x+Math.cos(a)*(40+100*(1-t)),y-75+Math.sin(a)*(20+55*(1-t))]],'#fff4cf',3*t);}}else{const n=9;const points=[];for(let i=0;i<n*2;i++){let a=i*Math.PI/n,r=i%2?9:22+hash(i)*22;points.push([x+Math.cos(a)*r*(1.4-t*.4),y+Math.sin(a)*r*(1.4-t*.4)]);}this.path(points,fx.color||'#ffdd94','#392a33',2);this.ellipse(x,y,8,8,'#fff7dc');for(let i=0;i<5;i++){let a=i*1.25+1;const r=(1-t)*95;this.line([[x+Math.cos(a)*r,y+Math.sin(a)*r],[x+Math.cos(a)*(r+12),y+Math.sin(a)*(r+12)]],'#ffc889',3);}}c.restore();}
+  effect(fx){if(fx.kind==='hit'&&fx.direction)return drawContactBurst(this,fx);if(fx.windTarget!=null)return this.windHeal(fx);if(fx.kind==='special' && fx.heroId)return drawSpecialRelease(this,fx);const c=this.c,x=(fx.x||0)-this.camera,y=(fx.y||0)-(fx.z||0)-(['hit','number','heal'].includes(fx.kind||fx.type)?35:0);let t=clamp((fx.life??.3)/(fx.maxLife||fx.duration||.5),0,1);c.save();c.globalAlpha=Math.min(1,t*2);const kind=fx.kind||fx.type;if(/text|damage|combo|score|revive/.test(kind)||fx.text){drawEditorialNumber(this,fx,x,y,t);}else if(/special|shock|burst/.test(kind)){this.ellipse(x,y,Math.max(5,(1-t)*155),Math.max(5,(1-t)*45),'rgba(0,0,0,0)',fx.color||'#f3d691',7*t);for(let i=0;i<10;i++){let a=i*.628;this.line([[x+Math.cos(a)*30,y-75+Math.sin(a)*20],[x+Math.cos(a)*(40+100*(1-t)),y-75+Math.sin(a)*(20+55*(1-t))]],'#fff4cf',3*t);}}else{const n=9;const points=[];for(let i=0;i<n*2;i++){let a=i*Math.PI/n,r=i%2?9:22+hash(i)*22;points.push([x+Math.cos(a)*r*(1.4-t*.4),y+Math.sin(a)*r*(1.4-t*.4)]);}this.path(points,fx.color||'#ffdd94','#392a33',2);this.ellipse(x,y,8,8,'#fff7dc');for(let i=0;i<5;i++){let a=i*1.25+1;const r=(1-t)*95;this.line([[x+Math.cos(a)*r,y+Math.sin(a)*r],[x+Math.cos(a)*(r+12),y+Math.sin(a)*(r+12)]],'#ffc889',3);}}c.restore();}
   atmosphere(level){const c=this.c,time=this.motionReduced()?0:this.time;for(let i=0;i<64;i++){const x=(hash(i*17)*W-this.camera*.38-time*33+W*100)%W,y=(hash(i+71)*H+time*(290+hash(i)*170))%H;this.line([[x,y],[x-3,y+10+hash(i+8)*10]],"rgba(171,210,229,.13)",.7);}const v=c.createLinearGradient(0,0,0,H);v.addColorStop(0,'rgba(7,12,22,.20)');v.addColorStop(.3,'rgba(7,12,22,0)');v.addColorStop(.88,'rgba(7,12,22,0)');v.addColorStop(1,'rgba(7,12,22,.35)');c.fillStyle=v;c.fillRect(0,0,W,H);for(let i=0;i<24;i++){const x=(hash(i*9)*W-this.camera*.12+time*(4+hash(i)*6)+W*20)%W,y=(hash(i+51)*H+Math.sin(time+i)*6);this.ellipse(x,y,hash(i*3)>.5?1.5:.7,1,'rgba(247,212,153,.23)');}}
   hudPlate(x,y,w,h,red=false){
     this.path([[x+5,y+1],[x+w-3,y],[x+w,y+6],[x+w-4,y+h-5],[x+w,y+h-1],[x+8,y+h],[x,y+h-4],[x+2,y+7]],red?'#e71220':'rgba(5,9,15,.90)',red?'#ff3540':'rgba(225,51,65,.3)',1);

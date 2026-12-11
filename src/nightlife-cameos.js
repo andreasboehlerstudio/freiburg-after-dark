@@ -2,13 +2,13 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.8);
 // The world compiler places its pavement boundary at this logical canvas Y.
 export const CAMEO_GROUND_Y=458;
 
-// Friendly fictional game appearances. These captions are interface copy,
-// not quotations, endorsements or claims about the real people's behaviour.
+// Friendly fictional game appearances. The internal IDs preserve artwork
+// references; only the display names are exposed to players.
 export const NIGHTLIFE_CAMEOS=Object.freeze(Object.fromEntries([
- {id:'pischko',name:'Pischko',role:'BEKANNTE GESICHTER DER NACHT',actionLabel:'KURZE PAUSE',caption:'PAUSE AM KIOSK',color:'#ecc390',bonus:{stat:'hp',amount:25,label:'+25 LP'}},
- {id:'betty',name:'Betty BBQ',role:'GASTGEBERIN DER NACHT',actionLabel:'RÜCKENWIND HOLEN',caption:'RÜCKENWIND FÜR DIE NACHT',color:'#f08eaf',bonus:{stat:'energy',amount:35,label:'+35 EN'}},
- {id:'trueby',name:'Rainer Trüby',role:'DJ',actionLabel:'DEN BEAT MITNEHMEN',caption:'DER NÄCHSTE BEAT',color:'#9fcddb',bonus:{stat:'energy',amount:25,label:'+25 EN'}},
- {id:'ticket',name:'Anzeigenhauptmeister',role:'SATIRISCHER GAST',actionLabel:'DIENSTWEG KLÄREN',caption:'DIENSTWEG FREI',color:'#c3d486',bonus:{stat:'energy',amount:15,label:'+15 EN'}},
+ {id:'pischko',name:'Kalle Kiosk',role:'BEKANNTE GESICHTER DER NACHT',actionLabel:'KURZE PAUSE',caption:'PAUSE AM KIOSK',color:'#ecc390',bonus:{stat:'hp',amount:25,label:'+25 LP'}},
+ {id:'betty',name:'Lola Neon',role:'GASTGEBERIN DER NACHT',actionLabel:'RÜCKENWIND HOLEN',caption:'RÜCKENWIND FÜR DIE NACHT',color:'#f08eaf',bonus:{stat:'energy',amount:35,label:'+35 EN'}},
+ {id:'trueby',name:'DJ Riva',role:'DJ',actionLabel:'DEN BEAT MITNEHMEN',caption:'DER NÄCHSTE BEAT',color:'#9fcddb',bonus:{stat:'energy',amount:25,label:'+25 EN'}},
+ {id:'ticket',name:'Knöllchen-Kai',role:'SATIRISCHER GAST',actionLabel:'DIENSTWEG KLÄREN',caption:'DIENSTWEG FREI',color:'#c3d486',bonus:{stat:'energy',amount:15,label:'+15 EN'}},
 ].map(record=>[record.id,Object.freeze({...record,bonus:Object.freeze(record.bonus)})])));
 
 export const NIGHTLIFE_CAMEO_PLACEMENTS=Object.freeze({

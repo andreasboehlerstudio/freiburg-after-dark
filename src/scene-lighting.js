@@ -270,7 +270,8 @@ export class SceneLighting {
   draw(context, level, camera = 0, { time = 0, reducedMotion = false } = {}) {
     context.save();
     context.globalCompositeOperation = 'screen';
-    for (const light of sceneLights(level)) {
+    const lights=level===1?sceneLights(level).filter(l=>l.x<1130||l.x>3190):sceneLights(level);
+    for (const light of lights) {
       const x = light.x - camera;
       if (x < -light.radius || x > 1280 + light.radius) continue;
       const texture = this.glow(light.kind);
@@ -284,6 +285,6 @@ export class SceneLighting {
       context.drawImage(texture, x - light.radius * .7, 465, light.radius * 1.4, 154);
     }
     context.restore();
-    (this.flares ||= new LampFlares()).draw(context, sceneLights(level), camera, { time, reducedMotion });
+    (this.flares ||= new LampFlares()).draw(context, lights, camera, { time, reducedMotion });
   }
 }

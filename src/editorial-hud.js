@@ -1,9 +1,34 @@
 import { LEVELS } from './data.js';
+import { drawDistrictHud } from './district-route.js';
+import { drawRiverHud } from './dreisam-route.js';
 import { propHint } from './world-props.js';
 
 const RED = '#d93643', WHITE = '#eeeae5', GRAY = '#b2b1b7';
 const clamp = value => Math.max(0, Math.min(1, Number(value) || 0));
 const points = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+const ranks = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+const thresholds = [3, 5, 8, 12, 16, 22];
+
+function dialogue(c, game) {
+  const line = game.fighterLine;
+  if (!line || game.mode !== 'playing') return;
+  const hazard = game.enemies?.some(e => e.districtMove || e.riverMove);
+  const y = hazard ? 256 : game.cooperative ? 183 : 103;
+  c.save();
+  c.globalAlpha = clamp((line.until - game.time) * 4);
+  c.font = 'bold 18px Arial, sans-serif';
+  const width = Math.min(640, c.measureText(line.text).width + 99);
+  const x = Math.round(640 - width / 2);
+  c.fillStyle = '#090b11e8';
+  c.fillRect(x, y - 25, width, 36);
+  c.fillStyle = RED;
+  c.fillRect(x, y - 25, 3, 36);
+  text(c, line.speaker, x + 15, y, 18, '#ff6069', 'left', true, 55);
+  c.font = 'bold 18px Arial, sans-serif';
+  c.fillStyle = WHITE;
+  c.fillText(line.text, x + 78, y - 1, width - 90);
+  c.restore();
+}
 
 function text(c, value, x, y, size = 18, color = WHITE, align = 'left', display = true, maxWidth) {
   c.fillStyle = color;
@@ -72,7 +97,10 @@ export function drawEditorialHud(renderer) {
   const wave = g.wave ?? g.state?.wave ?? 1;
   const waves = level?.waves?.[g.arena?.index ?? 0]?.length;
   text(c, `LEVEL ${renderer.levelIndex() + 1} / ${LEVELS.length} · ${level?.name || 'FREIBURG'}`, 42, 668, 14, WHITE, 'left', true, 355);
-  text(c, g.arena?.cleared ? 'WEG FREI' : `WELLE ${wave}${waves ? ' / ' + waves : ''}`, 42, 686, 9, GRAY, 'left', false);
+  const riverLabel=g.dreisam && ({approach:'AM UFER',chase:'VERFOLGUNG',underpass:'KRONENBRÜCKE',boss:'BRÜCKENWÄCHTER',surge:'RÜCKSTRÖMUNG',clear:'GESCHAFFT'})[g.dreisam.phase];
+  if(g.dreisam)drawRiverHud(renderer);
+  if(g.district)drawDistrictHud(renderer);
+  text(c, g.arena?.cleared ? 'WEG FREI' : riverLabel || g.district?.route?.areas[g.arena?.index] || `WELLE ${wave}${waves ? ' / ' + waves : ''}`, 42, 686, 9, GRAY, 'left', false);
 
   const combo = g.combo ?? g.state?.combo ?? 0;
   const count = typeof combo === 'object' ? combo.count : combo;
@@ -81,14 +109,22 @@ export function drawEditorialHud(renderer) {
     renderer.comboPulseAt = renderer.time;
   }
   if (count > 1) {
-    const pulse = 1 + Math.max(0, 1 - (renderer.time - renderer.comboPulseAt) / .18) * .04;
+    const pulse = renderer.motionReduced?.() ? 1 : 1 + Math.max(0, 1 - (renderer.time - renderer.comboPulseAt) / .18) * .065;
     c.save();
     c.translate(1238, 656);
     c.scale(pulse, pulse);
     text(c, String(count).padStart(2, '0'), 0, 0, 37, WHITE, 'right', true, 175);
     c.restore();
     text(c, 'TREFFER', 1238, 673, 9, RED, 'right', false);
+    const rank = thresholds.filter(min => count >= min).length;
+    const inset = Math.max(2, String(count).length) * 24 + 8;
+    text(c, ranks[rank], 1238 - inset, 655, 26, '#ff4554', 'right');
+    line(c, 1138, 683, 100, '#ffffff35', 2);
+    const remaining = 100 * clamp(g.comboTimer / 2.5);
+    line(c, 1238 - remaining, 683, remaining, RED, 2);
   }
+
+  dialogue(c, g);
 
   if (g.announcement && g.announcementTime > 0) {
     c.save();
@@ -129,8 +165,8 @@ export function drawEditorialNumber(renderer, fx, x, y, life) {
   c.save();
   c.shadowColor = '#000b';
   c.shadowBlur = 7;
-  text(c, fx.text || '', x, baseline, fx.kind === 'number' ? 23 : 18, fx.color === '#ff8d90' ? '#f17178' : WHITE, 'center');
+  text(c, fx.text || '', x, baseline, fx.kind === 'number' ? 23 : 18, fx.windTarget!=null ? fx.color : fx.color === '#ff8d90' ? '#f17178' : WHITE, 'center');
   c.shadowBlur = 0;
-  line(c, x - 10, baseline + 8, 20, RED, 2);
+  line(c, x - 10, baseline + 8, 20, fx.windTarget!=null ? fx.color : RED, 2);
   c.restore();
 }

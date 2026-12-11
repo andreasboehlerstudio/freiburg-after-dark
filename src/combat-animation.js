@@ -1,7 +1,6 @@
 import { HEAVY_KICK_TIMING } from './data.js';
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const mix = (start, end, amount) => start + (end - start) * amount;
 const componentClipCache = new WeakMap();
 
 /** Apply an atlas component's absolute scanline rectangles in sprite-local coordinates. */
@@ -38,43 +37,66 @@ export const COMBAT_PHASES = Object.freeze([
   'guard', 'windup', 'drive', 'contact', 'extension', 'follow-through', 'recoil', 'guard-return',
 ]);
 
+// Each drawing has its own exposure. Lead-in marks are fractions of the time
+// before contact, return marks fractions of the time after the contact hold.
+// The same eight anchored drawings can thus play a jab or a heavier follow-up
+// without moving the feet, blending transparent doubles or changing hit times.
+const punch = { action: 'punch', lead: [.24, .60], back: [.15, .36, .59, .83] };
+const kick = { action: 'kick', lead: [.18, .65], back: [.12, .25, .48, .75] };
+const jab = { action: 'punch', lead: [.20, .58], back: [.13, .29, .46, .71] };
+const cross = { action: 'punch', lead: [.24, .70], back: [.18, .43, .64, .83] };
+const powerPunch = { action: 'punch', lead: [.21, .74], back: [.13, .42, .62, .83] };
+const snapKick = { action: 'kick', lead: [.20, .62], back: [.15, .31, .49, .72] };
+const risingKick = { action: 'kick', lead: [.22, .71], back: [.14, .37, .60, .82] };
+const sideKick = { action: 'kick', lead: [.27, .59], back: [.12, .28, .53, .78] };
+const combos = {
+  nico: [punch, cross, risingKick],
+  stefan: [jab, snapKick, kick],
+  torsten: [cross, kick, powerPunch],
+  andreas: [jab, punch, sideKick],
+};
+
+function comboClip(heroId, step) {
+  return combos[heroId]?.[step - 1] ?? punch;
+}
+
+export function comboPose(heroId, step) {
+  return comboClip(heroId, step).action;
+}
+
 /** Pure chronological pose selection; attackTime is REMAINING engine time. */
 export function combatFrame(entity) {
   if (!entity || entity.state !== 'attack' || entity.hp <= 0) return null;
   const airborneAttack = entity.attackKind === 'jump-kick';
   if (!airborneAttack && (entity.z > 0 || entity.vz > 0)) return null;
-  const action = ['light', 'bat'].includes(entity.attackKind) ? 'punch' : ['heavy', 'jump-kick'].includes(entity.attackKind) ? 'kick' : null;
+  let clip;
+  if (entity.attackKind === 'light') clip = comboClip(entity.heroId, entity.comboStep);
+  else if (entity.attackKind === 'heavy' || airborneAttack) clip = kick;
+  else if (entity.attackKind === 'bat') clip = punch;
   const duration = entity.attackDuration;
-  if (!action || !Number.isFinite(duration) || !Number.isFinite(entity.attackTime) || duration <= 0) return null;
+  if (!clip || !Number.isFinite(duration) || !Number.isFinite(entity.attackTime) || duration <= 0) return null;
 
-  // An explicit contact time can be supplied if the engine later gains an
-  // attack definition table. Never infer contact from a visual sine wave.
+  // Follow the engine's exact marker even on a shortened follow-up.
   const contactTime = Number.isFinite(entity.attackContactTime) ? entity.attackContactTime : COMBAT_CONTACT[entity.attackKind];
   if (contactTime <= 0 || contactTime >= duration) return null;
   const elapsed = clamp(duration - entity.attackTime, 0, duration);
   const progress = elapsed / duration;
   const contactProgress = contactTime / duration;
-  // The knee lifts briefly, snaps into contact, then folds promptly. Keep each
-  // drawing visible for at least a 60 Hz frame without stretching the punch.
-  const starts = action === 'kick' ? [
-    0, contactProgress * .18, contactProgress * .65, contactProgress,
-    mix(contactProgress, 1, .12), mix(contactProgress, 1, .25),
-    mix(contactProgress, 1, .48), mix(contactProgress, 1, .75),
-  ] : [
-    0, contactProgress * .24, contactProgress * .60, contactProgress,
-    mix(contactProgress, 1, .15), mix(contactProgress, 1, .36),
-    mix(contactProgress, 1, .59), mix(contactProgress, 1, .83),
-  ];
-  let index = 0;
-  for (let frame = 1; frame < starts.length; frame++) {
-    if (progress >= starts[frame]) index = frame;
+  // A landed hit pauses the contact drawing locally. The remainder still
+  // reaches guard at the original deadline, including in simultaneous co-op.
+  const struck = entity.didStrike ?? (elapsed >= contactTime);
+  const remaining = duration - contactTime;
+  const hold = Number.isFinite(entity.contactHold) ? clamp(entity.contactHold, 0, remaining * .4) : 0;
+  const position = struck
+    ? (elapsed - contactTime - hold) / (remaining - hold)
+    : elapsed / contactTime;
+  const marks = struck ? clip.back : clip.lead;
+  let index = struck ? 3 : 0;
+  for (const mark of marks) {
+    if (position < mark) break;
+    index++;
   }
-  // The live engine's flag is authoritative: the fist/boot may not visually
-  // contact before the same update which applies damage. Undefined supports
-  // deterministic preview tools that only supply duration and remaining time.
-  if (entity.didStrike === false) index = Math.min(index, 2);
-  else if (entity.didStrike === true) index = Math.max(index, 3);
-  return { action, index, phase: COMBAT_PHASES[index], elapsed, progress, contactProgress };
+  return { action: clip.action, index, phase: COMBAT_PHASES[index], elapsed, progress, contactProgress };
 }
 
 /**
@@ -90,6 +112,11 @@ export function combatFrame(entity) {
 export function resolveCombatPose(renderer, entity, id) {
   const selected = combatFrame(entity);
   if (!selected) return false;
+  return drawCombatFrame(renderer, entity, id, selected);
+}
+
+// Cinematic moves share the same atlas registration and scene lighting.
+export function drawCombatFrame(renderer, entity, id, selected) {
   const image = renderer.assets?.['combat-' + id];
   const meta = renderer.combatMetadata?.[id] || renderer.combatMetadata?.heroes?.[id];
   if (!image || !meta || !Array.isArray(meta.frames) || typeof renderer.drawLitSprite !== 'function') return false;
@@ -130,7 +157,7 @@ export function resolveCombatPose(renderer, entity, id) {
     context.translate(9 * extension, 7 * extension); context.rotate(-.14 * extension);
   }
   clipSpriteFrame(context, frame, source, dx, dy, scale);
-  if ((entity.invuln || 0) > 0) context.globalAlpha *= Math.floor((renderer.time || 0) * 18) % 2 ? .63 : 1;
+  if (entity.attackKind !== 'special' && (entity.invuln || 0) > 0) context.globalAlpha *= Math.floor((renderer.time || 0) * 18) % 2 ? .63 : 1;
   renderer.drawLitSprite(entity, image, source.x, source.y, source.w, source.h,
     dx, dy, source.w * scale, source.h * scale);
   context.restore();

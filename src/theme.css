@@ -67,3 +67,12 @@ kbd{background:#20121a;color:var(--paper);border-color:#98303985;letter-spacing:
 .celebration-key{color:#b4acb1;font:.64cqw/1.2 Arial,sans-serif;letter-spacing:.13em}
 #stage[data-screen=level-clear] #dev{max-width:32%;max-height:12%;overflow:hidden;font-size:8px;opacity:.5;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.celebration-continue:active{transform:none}}
+
+.ad-free-panel{margin:1.5cqw 0 .4cqw;padding:1.1cqw 1.3cqw;border:1px solid #d9364350;border-left:3px solid #d93643;background:linear-gradient(115deg,#270d14b8,#0b1019a8);color:#eee8e2}
+.ad-free-kicker{margin:0 0 .35cqw;color:#e33c47;font:clamp(10px,.85cqw,16px) var(--display);letter-spacing:.17em}
+.ad-free-panel h2{margin:0;color:#f5f0e5;font:clamp(20px,2.1cqw,34px)/1.04 var(--display);letter-spacing:.02em}
+.ad-free-panel p:not(.ad-free-kicker){margin:.5cqw 0;color:#c9c1c1;font:clamp(10px,.8cqw,15px)/1.4 Arial,sans-serif}
+.ad-free-panel #ad-free-status{min-height:1.2em;color:#f0d6d4}
+.ad-free-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.7cqw;margin-top:.7cqw}
+.ad-free-actions button{min-height:36px;font-size:clamp(11px,.95cqw,17px)}
+.ad-free-actions button:disabled{opacity:.52;cursor:default;transform:none}
